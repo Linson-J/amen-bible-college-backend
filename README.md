@@ -34,3 +34,17 @@ Not built yet:
 - FCM push is wired but needs `FIREBASE_CREDENTIALS`; untested against real Firebase.
 - OpenAPI/Postman collection, "send credentials" email/SMS, bulk "mark received", payment filters UI beyond status tabs.
 - Pastor role and `/api/v1/pastor/*` (deferred to phase 2 by decision, spec §16).
+
+## Deploying to Vercel (container)
+
+The repo ships `Dockerfile`, `Caddyfile`, `.dockerignore` and `vercel.json` (FrankenPHP in a container-backed Vercel Function).
+Vercel's guide: https://vercel.com/kb/guide/laravel-php-with-docker
+
+Needs outside the container (it has no durable disk and no local MySQL):
+
+- a hosted **MySQL** (set `DB_*`), and run migrations from your own machine: `php artisan migrate --force --seed`
+- an **S3-compatible bucket** for payment proofs: `FILESYSTEM_PRIVATE_DISK=s3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET`, `AWS_DEFAULT_REGION`, `AWS_ENDPOINT`, `AWS_USE_PATH_STYLE_ENDPOINT=true`
+- `APP_KEY` (`php artisan key:generate --show`), `APP_URL`, `SESSION_SECURE_COOKIE=true`, `ALLOWED_CURRENCIES`, and a **strong** `SUPER_ADMIN_PASSWORD`
+
+Sessions and cache use the database; jobs run inline (`QUEUE_CONNECTION=sync`). Do not run `php artisan optimize` at build time.
+Check that a 5 MB screenshot upload works: Vercel Functions limit request bodies to 4.5 MB by default.

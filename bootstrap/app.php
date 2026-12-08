@@ -25,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Behind Vercel's proxy: trust X-Forwarded-* so HTTPS, host and signed URLs are correct.
+        $middleware->trustProxies(at: '*');
         $middleware->append(SecurityHeaders::class);
         $middleware->alias([
             'active' => EnsureUserIsActive::class,

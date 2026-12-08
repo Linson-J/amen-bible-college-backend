@@ -84,3 +84,14 @@ it('opens a student directly from a single search hit', function () {
 it('sends security headers', function () {
     $this->get('/admin/login')->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('X-Frame-Options', 'DENY');
 });
+
+it('trusts the hosting proxy so HTTPS and signed URLs resolve correctly', function () {
+    $res = $this->withHeaders(['X-Forwarded-Proto' => 'https', 'X-Forwarded-Host' => 'college.example.org'])
+        ->get('/admin/login');
+
+    $res->assertOk()->assertHeader('Strict-Transport-Security');
+});
+
+it('fails loudly when a proof upload to the object store fails', function () {
+    expect(config('filesystems.disks.s3.throw'))->toBeTrue();
+});
