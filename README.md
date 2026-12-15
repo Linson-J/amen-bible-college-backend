@@ -46,5 +46,5 @@ Needs outside the container (it has no durable disk and no local MySQL):
 - an **S3-compatible bucket** for payment proofs: `FILESYSTEM_PRIVATE_DISK=s3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET`, `AWS_DEFAULT_REGION`, `AWS_ENDPOINT`, `AWS_USE_PATH_STYLE_ENDPOINT=true`
 - `APP_KEY` (`php artisan key:generate --show`), `APP_URL`, `SESSION_SECURE_COOKIE=true`, `ALLOWED_CURRENCIES`, and a **strong** `SUPER_ADMIN_PASSWORD`
 
-Sessions and cache use the database; jobs run inline (`QUEUE_CONNECTION=sync`). Do not run `php artisan optimize` at build time.
+Sessions and cache default to the database; for speed set `SESSION_DRIVER`/`CACHE_STORE` (e.g. redis) and `DB_PERSISTENT=true` in Vercel. Jobs run inline (`QUEUE_CONNECTION=sync`). Caches are built at container start by `docker-entrypoint.sh` (not at build time, env vars are needed).
 Check that a 5 MB screenshot upload works: Vercel Functions limit request bodies to 4.5 MB by default.

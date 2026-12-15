@@ -31,11 +31,13 @@ FROM base AS runtime
 
 COPY --from=dependencies --chown=www-data:www-data /app /app
 COPY --chown=www-data:www-data Caddyfile /etc/frankenphp/Caddyfile
+COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 RUN setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp \
     && chown -R www-data:www-data /config/caddy /data/caddy
 
 # Sessions and cache live in the shared database (admin login must survive across instances).
+# Override SESSION_DRIVER / CACHE_STORE (e.g. redis) in the Vercel env vars for speed.
 # Jobs run inline: there is no long-running queue worker on this platform.
 ENV PORT=80 \
     APP_ENV=production \
@@ -47,4 +49,4 @@ ENV PORT=80 \
 
 USER www-data
 
-CMD ["frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile"]
+CMD ["docker-entrypoint.sh"]
