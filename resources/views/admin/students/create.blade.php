@@ -40,7 +40,7 @@
             <select class="input" name="course_uuid"><option value="">—</option>
                 @foreach ($courses as $c)<option value="{{ $c->uuid }}">{{ $c->title }} ({{ $c->durationLabel() }})</option>@endforeach</select></label>
         <label class="field"><span>Start date</span><input class="input" type="date" name="start_date" value="{{ old('start_date') }}"></label>
-        <label class="field"><span>Agreed fee (blank = the course's standard fee)</span><input class="input" name="agreed_fee" value="{{ old('agreed_fee') }}" inputmode="decimal"></label>
+        <label class="field"><span>Student fee, optional (leave blank until agreed)</span><input class="input" name="agreed_fee" value="{{ old('agreed_fee') }}" inputmode="decimal"></label>
     </div>
     <div><button class="btn btn-primary">Create student</button></div>
 </form>

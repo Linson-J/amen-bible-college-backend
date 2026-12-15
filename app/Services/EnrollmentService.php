@@ -3,12 +3,9 @@
 namespace App\Services;
 
 use App\Enums\EnrollmentStatus;
-use App\Enums\PaymentStatus;
 use App\Exceptions\ApiException;
 use App\Models\Course;
 use App\Models\Enrollment;
-use App\Models\Payment;
-use App\Models\PaymentStatusHistory;
 use App\Models\Student;
 use App\Models\User;
 use Carbon\Carbon;
@@ -20,8 +17,8 @@ class EnrollmentService
 
     /**
      * Admin-only: assign a course to a student.
-     * When the agreed fee is above zero, a pending "course fee" payment row is created automatically
-     * so the admin can see it in Payments and approve / reject it.
+     * No fee is charged by default: `agreed_fee` stays empty until the admin and the student have agreed
+     * an amount. Nothing is created in Payments; the student's balance is derived from approved payments.
      */
     public function assign(Student $student, Course $course, User $actor, string $startDate, ?string $agreedFee = null, ?string $notes = null): Enrollment
     {
@@ -39,13 +36,12 @@ class EnrollmentService
                 'start_date' => $start,
                 'expected_end_date' => $course->duration_unit->addTo($start, $course->duration_value),
                 'status' => EnrollmentStatus::Active,
-                'agreed_fee' => $agreedFee ?? $course->fee_amount,
+                'agreed_fee' => $agreedFee,
                 'currency' => $course->fee_currency,
                 'assigned_by' => $actor->id,
                 'notes' => $notes,
             ]);
 
-            $this->createFeePayment($enrollment, $course, $actor);
             $this->audit->log('enrollment.created', $actor, $enrollment, null, [
                 'student_id' => $student->id, 'course_id' => $course->id,
             ]);
@@ -74,9 +70,6 @@ class EnrollmentService
                 $course = Course::where('uuid', $data['course_uuid'])->firstOrFail();
                 $data['course_id'] = $course->id;
                 $data['currency'] = $course->fee_currency;
-                if (! array_key_exists('agreed_fee', $data)) {
-                    $data['agreed_fee'] = $course->fee_amount;
-                }
             }
             unset($data['course_uuid']);
 
@@ -99,7 +92,6 @@ class EnrollmentService
             }
 
             $enrollment->fill($data)->save();
-            $this->syncFeePayment($enrollment, $actor);
             $this->audit->log('enrollment.updated', $actor, $enrollment, $old, $enrollment->only(array_keys($old)));
 
             return $enrollment->refresh();
@@ -114,53 +106,6 @@ class EnrollmentService
         if ($exists) {
             throw new ApiException('validation_error', 'The student already has an active enrollment in this course.', 422, [
                 'course_uuid' => ['The student already has an active enrollment in this course.'],
-            ]);
-        }
-    }
-
-    private function createFeePayment(Enrollment $enrollment, Course $course, User $actor): void
-    {
-        if ((float) $enrollment->agreed_fee <= 0) {
-            return;
-        }
-
-        $payment = Payment::create([
-            'student_id' => $enrollment->student_id,
-            'enrollment_id' => $enrollment->id,
-            'origin' => 'enrollment',
-            'route' => null,
-            'method' => null,
-            'amount' => $enrollment->agreed_fee,
-            'currency' => $enrollment->currency,
-            'paid_on' => now()->toDateString(),
-            'status' => PaymentStatus::Submitted,
-            'admin_note' => 'Course fee for '.$course->title,
-        ]);
-
-        PaymentStatusHistory::create([
-            'payment_id' => $payment->id, 'from_status' => null, 'to_status' => PaymentStatus::Submitted,
-            'reason' => 'Created automatically when the course was assigned', 'changed_by' => $actor->id, 'ip' => request()?->ip(),
-        ]);
-    }
-
-    /** Keep the still-undecided auto fee row in step with the enrollment's course and agreed fee. */
-    private function syncFeePayment(Enrollment $enrollment, User $actor): void
-    {
-        $fee = Payment::where('enrollment_id', $enrollment->id)->where('origin', 'enrollment')->first();
-
-        if (! $fee) {
-            if ($enrollment->status === EnrollmentStatus::Active) {
-                $this->createFeePayment($enrollment, $enrollment->course, $actor);
-            }
-
-            return;
-        }
-
-        if ($fee->status === PaymentStatus::Submitted && (float) $enrollment->agreed_fee > 0) {
-            $fee->update([
-                'amount' => $enrollment->agreed_fee,
-                'currency' => $enrollment->currency,
-                'admin_note' => 'Course fee for '.$enrollment->course->title,
             ]);
         }
     }

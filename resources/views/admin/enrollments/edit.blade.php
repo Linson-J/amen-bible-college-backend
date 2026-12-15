@@ -20,7 +20,7 @@
                     <option value="{{ $s->value }}" @selected(old('status', $enrollment->status->value) === $s->value)>{{ ucfirst($s->value) }}</option>
                 @endforeach
             </select></label>
-        <label class="field"><span>Agreed fee ({{ $enrollment->currency }})</span>
+        <label class="field"><span>Student fee, optional ({{ $enrollment->currency }})</span>
             <input class="input" name="agreed_fee" value="{{ old('agreed_fee', $enrollment->agreed_fee) }}"></label>
         <label class="field"><span>Start date</span>
             <input class="input" type="date" name="start_date" required value="{{ old('start_date', $enrollment->start_date->toDateString()) }}"></label>
@@ -28,7 +28,7 @@
             <input class="input" type="date" name="expected_end_date" value="{{ old('expected_end_date', $enrollment->expected_end_date->toDateString()) }}"></label>
     </div>
     <label class="field"><span>Notes (admin only)</span><textarea class="input" name="notes" rows="2">{{ old('notes', $enrollment->notes) }}</textarea></label>
-    <p class="muted small" style="margin:0">If this course's fee payment is still pending, its amount follows the agreed fee.</p>
+    <p class="muted small" style="margin:0">The fee is only used for the student's balance in the app. It is not displayed in the admin.</p>
     <div class="row"><button class="btn btn-primary">Save changes</button>
         <a class="btn" href="{{ route('admin.students.show', $enrollment->student) }}">Cancel</a></div>
 </form>

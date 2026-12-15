@@ -119,7 +119,6 @@ class StudentController extends Controller
         return response()->json(['data' => [
             'uuid' => $e->uuid, 'start_date' => $e->start_date->toDateString(),
             'expected_end_date' => $e->expected_end_date->toDateString(), 'status' => $e->status->value,
-            'agreed_fee' => $e->agreed_fee !== null ? number_format((float) $e->agreed_fee, 2, '.', '') : null,
         ]], 201);
     }
 }

@@ -32,9 +32,6 @@
             ] as [$k, $v])
                 <div><div class="muted">{{ $k }}</div><div>{{ $v ?: '—' }}</div></div>
             @endforeach
-            @if ($payment->enrollment?->agreed_fee)
-                <div><div class="muted">Fee progress</div><div>{{ number_format($approvedSoFar, 2) }} approved of {{ number_format($payment->enrollment->agreed_fee, 2) }}</div></div>
-            @endif
             <div><div class="muted">Proofs</div>
                 @forelse ($payment->proofs as $proof)
                     <div><a class="btn-link" target="_blank" rel="noopener" href="{{ route('admin.payments.proof', [$payment, $proof->uuid]) }}">Proof {{ $loop->iteration }} · {{ $proof->mime }}</a></div>

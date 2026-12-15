@@ -39,7 +39,7 @@ it('uses the agreed fee given at creation for the assigned course and its fee pa
 
     $s = \App\Models\Student::latest('id')->first();
     expect((string) $s->enrollments()->first()->agreed_fee)->toBe('600.00')
-        ->and((string) $s->payments()->first()->amount)->toBe('600.00');
+        ->and($s->payments()->count())->toBe(0);
 });
 
 it('requires a date of birth because it becomes the password', function () {

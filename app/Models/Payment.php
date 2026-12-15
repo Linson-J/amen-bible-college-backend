@@ -17,7 +17,7 @@ class Payment extends Model
 
     protected $fillable = [
         'student_id', 'enrollment_id', 'pastor_name', 'origin', 'route', 'amount', 'currency', 'method',
-        'reference', 'paid_on', 'student_note', 'status', 'rejection_reason', 'admin_note',
+        'reference', 'upi_id', 'bank_name', 'account_holder', 'account_last4', 'paid_on', 'student_note', 'status', 'rejection_reason', 'admin_note',
         'status_changed_by', 'status_changed_at', 'resubmission_of_id', 'idempotency_key',
     ];
 

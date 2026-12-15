@@ -19,6 +19,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 Route::get('courses', [Student\CourseController::class, 'index']);
                 Route::get('courses/{course}', [Student\CourseController::class, 'show']);
                 Route::get('enrollments', [Student\EnrollmentController::class, 'index']);
+                Route::get('fees', [Student\FeeController::class, 'index']);
                 Route::get('contact', Student\ContactController::class);
                 Route::get('payments', [Student\PaymentController::class, 'index']);
                 Route::post('payments', [Student\PaymentController::class, 'store'])->middleware('throttle:payments');

@@ -22,6 +22,7 @@ class PaymentController extends Controller
             'payments' => ApiPayment::query($request)->paginate(20)->withQueryString(),
             'active' => $request->query('status'),
             'activeRoute' => $request->query('route'),
+            'courses' => \App\Models\Course::orderBy('title')->get(['uuid', 'title']),
             // payments per route, honouring the current status tab
             'routeCounts' => Payment::query()
                 ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))

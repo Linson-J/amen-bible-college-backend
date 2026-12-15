@@ -24,7 +24,6 @@ class PaymentResource extends JsonResource
             'pastor_name' => $this->pastor_name,
             'course' => $this->whenLoaded('enrollment', fn () => $this->enrollment?->course ? [
                 'uuid' => $this->enrollment->course->uuid, 'title' => $this->enrollment->course->title,
-                'agreed_fee' => $this->enrollment->agreed_fee !== null ? number_format((float) $this->enrollment->agreed_fee, 2, '.', '') : null,
             ] : null),
             'amount' => number_format((float) $this->amount, 2, '.', ''),
             'currency' => $this->currency,

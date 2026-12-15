@@ -19,6 +19,7 @@ class PaymentController extends Controller
     {
         return Payment::query()->with(['student.user', 'enrollment.course'])
             ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
+            ->when($request->boolean('pending'), fn ($q) => $q->whereIn('status', DashboardController::PENDING))
             ->when($request->query('route'), fn ($q, $v) => $q->where('route', $v))
             ->when($request->query('student_uuid'), fn ($q, $v) => $q->whereHas('student', fn ($r) => $r->where('uuid', $v)))
             ->when($request->query('course_uuid'), fn ($q, $v) => $q->whereHas('enrollment.course', fn ($r) => $r->where('uuid', $v)))

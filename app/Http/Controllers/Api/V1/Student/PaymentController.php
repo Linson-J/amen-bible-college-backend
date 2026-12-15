@@ -8,6 +8,7 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Student\StorePaymentRequest;
 use App\Http\Resources\Student\PaymentResource;
+use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Models\PaymentProof;
 use App\Services\PaymentService;
@@ -22,9 +23,11 @@ class PaymentController extends Controller
     public function index(Request $request)
     {
         $perPage = min(max((int) $request->query('per_page', 20), 1), 50);
-        $page = $request->user()->student->submittedPayments()
-            ->with(['enrollment.course', 'proofs'])
-            ->latest()->paginate($perPage);
+        $query = $request->user()->student->submittedPayments()->with(['enrollment.course', 'proofs']);
+        if ($request->filled('enrollment_uuid')) {
+            $query->whereHas('enrollment', fn ($q) => $q->where('uuid', $request->query('enrollment_uuid')));
+        }
+        $page = $query->latest()->paginate($perPage);
 
         return PaymentResource::collection($page)->additional(['meta' => [
             'current_page' => $page->currentPage(), 'per_page' => $page->perPage(),
@@ -44,6 +47,7 @@ class PaymentController extends Controller
                 throw new ApiException('validation_error', 'Invalid enrollment.', 422, ['enrollment_uuid' => ['Invalid enrollment.']]);
             }
             $data['enrollment_id'] = $enrollment->id;
+            $this->guardAgainstOverpaying($enrollment, $data);
         }
 
         if (! empty($data['resubmission_of_uuid'])) {
@@ -64,6 +68,23 @@ class PaymentController extends Controller
 
         return (new PaymentResource($payment->load(['enrollment.course', 'proofs'])))
             ->response()->setStatusCode($payment->wasRecentlyCreated ? 201 : 200);
+    }
+
+    /** A payment may be partial, but never more than what is still owed (agreed fee - approved - pending). */
+    private function guardAgainstOverpaying(Enrollment $enrollment, array $data): void
+    {
+        $fee = $enrollment->feeSummary();
+        if ($fee['outstanding'] === null) {
+            return; // no fee agreed yet: nothing to check against
+        }
+        if (strtoupper($data['currency']) !== $enrollment->currency) {
+            throw new ApiException('validation_error', "This course is paid in {$enrollment->currency}.", 422, ['currency' => ["Use {$enrollment->currency} for this course."]]);
+        }
+        if ((float) $data['amount'] > (float) $fee['outstanding']) {
+            throw new ApiException('amount_exceeds_balance', "The amount is more than the balance still to pay ({$fee['outstanding']} {$enrollment->currency}).", 422, [
+                'amount' => ["The most you can pay now is {$fee['outstanding']} {$enrollment->currency}."],
+            ]);
+        }
     }
 
     public function show(Request $request, string $payment)

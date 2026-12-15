@@ -31,7 +31,6 @@ class StudentResource extends JsonResource
                 'start_date' => $e->start_date->toDateString(),
                 'expected_end_date' => $e->expected_end_date->toDateString(),
                 'status' => $e->status->value,
-                'agreed_fee' => $e->agreed_fee !== null ? number_format((float) $e->agreed_fee, 2, '.', '') : null,
                 'currency' => $e->currency,
             ])->values()),
             'created_at' => $this->created_at->toIso8601String(),

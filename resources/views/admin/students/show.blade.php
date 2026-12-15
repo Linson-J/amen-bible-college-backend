@@ -53,7 +53,7 @@
     @forelse ($student->enrollments as $e)
         <div class="row between" style="padding:.55rem 0; border-top:1px solid var(--line)">
             <div><b>{{ $e->course->title }}</b>
-                <div class="muted small">{{ $e->start_date->toDateString() }} → {{ $e->expected_end_date->toDateString() }}@if ($e->agreed_fee) · fee {{ number_format($e->agreed_fee, 2) }} {{ $e->currency }}@endif</div></div>
+                <div class="muted small">{{ $e->start_date->toDateString() }} → {{ $e->expected_end_date->toDateString() }}</div></div>
             <div class="row"><span class="badge {{ $e->status->value === 'active' ? 'ok' : '' }}">{{ $e->status->value }}</span>
                 <a class="btn" href="{{ route('admin.enrollments.edit', $e) }}">Edit</a></div>
         </div>
@@ -62,7 +62,7 @@
         @csrf
         <select class="input" style="max-width:16rem" name="course_uuid" required>@foreach ($courses as $c)<option value="{{ $c->uuid }}">{{ $c->title }}</option>@endforeach</select>
         <input class="input" style="max-width:10rem" type="date" name="start_date" required value="{{ now()->toDateString() }}">
-        <input class="input" style="max-width:10rem" name="agreed_fee" placeholder="Agreed fee">
+        <input class="input" style="max-width:10rem" name="agreed_fee" placeholder="Student fee (optional)" title="Only fill this when a fee is agreed. It is not shown anywhere in the admin.">
         <button class="btn btn-primary">Assign course</button>
     </form>
 </section>

@@ -9,7 +9,7 @@ it('assigns a course and computes the end date from the duration', function (Dur
 
     actingAsAdminToken($admin)->postJson("/api/v1/admin/students/{$s->uuid}/enrollments", [
         'course_uuid' => $course->uuid, 'start_date' => $start,
-    ])->assertCreated()->assertJsonPath('data.expected_end_date', $end)->assertJsonPath('data.agreed_fee', '900.00');
+    ])->assertCreated()->assertJsonPath('data.expected_end_date', $end)->assertJsonPath('data.agreed_fee', null);
 })->with([
     [DurationUnit::Weeks, 6, '2027-01-04', '2027-02-15'],
     [DurationUnit::Months, 18, '2027-01-10', '2028-07-10'],
@@ -33,7 +33,9 @@ it('allows an admin to override the agreed fee', function () {
 
     actingAsAdminToken($admin)->postJson("/api/v1/admin/students/{$s->uuid}/enrollments", [
         'course_uuid' => makeCourse()->uuid, 'start_date' => '2027-01-10', 'agreed_fee' => 250,
-    ])->assertCreated()->assertJsonPath('data.agreed_fee', '250.00');
+    ])->assertCreated();
+
+    expect((string) \App\Models\Enrollment::firstOrFail()->agreed_fee)->toBe('250.00'); // stored, but never shown in the admin
 });
 
 it('forbids a student token from assigning courses', function () {

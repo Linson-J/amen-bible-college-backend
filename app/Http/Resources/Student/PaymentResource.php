@@ -28,6 +28,16 @@ class PaymentResource extends JsonResource
             'currency' => $this->currency,
             'method' => $this->method->value,
             'reference' => $this->reference,
+            'upi_id' => $this->upi_id,
+            'bank_name' => $this->bank_name,
+            'account_holder' => $this->account_holder,
+            'account_last4' => $this->account_last4,
+            'note' => $this->student_note,
+            // fee position of the course this payment belongs to (agreed / paid / balance); null when not linked to a course
+            'fee' => $this->whenLoaded('enrollment', fn () => $this->enrollment?->feeSummary()),
+            // true when this payment alone does not cover the agreed fee
+            'is_partial' => $this->whenLoaded('enrollment', fn () => $this->enrollment?->agreed_fee !== null
+                && (float) $this->amount < (float) $this->enrollment->agreed_fee),
             'paid_on' => $this->paid_on->toDateString(),
             'status' => $this->status->forStudent(),
             'status_label' => $this->status->studentLabel(),

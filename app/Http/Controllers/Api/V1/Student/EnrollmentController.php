@@ -11,13 +11,14 @@ class EnrollmentController extends Controller
     {
         $enrollments = $request->user()->student->enrollments()->with('course')->latest('start_date')->get();
 
-        // agreed_fee/notes are admin-side details and are not exposed here
+        // `fee` is the student's own balance (agreed / paid / pending / balance); admin notes are never exposed
         return response()->json(['data' => $enrollments->map(fn ($e) => [
             'uuid' => $e->uuid,
             'course' => ['uuid' => $e->course->uuid, 'title' => $e->course->title, 'duration_label' => $e->course->durationLabel()],
             'start_date' => $e->start_date->toDateString(),
             'expected_end_date' => $e->expected_end_date->toDateString(),
             'status' => $e->status->value,
+            'fee' => $e->feeSummary(),
         ])]);
     }
 }

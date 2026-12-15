@@ -8,7 +8,7 @@ function paymentBody(array $over = []): array
 {
     return $over + [
         'route' => 'pastor', 'pastor_name' => 'Pastor John', 'amount' => '120.00', 'currency' => 'CHF',
-        'method' => 'cash', 'paid_on' => now()->toDateString(),
+        'method' => 'cash', 'note' => 'Handed to Pastor John after service', 'paid_on' => now()->toDateString(),
     ];
 }
 
@@ -33,7 +33,7 @@ it('stores an uploaded proof on the private disk with a random name', function (
     $s = makeStudent();
 
     $res = actingAsStudentToken($s)->post('/api/v1/student/payments', paymentBody([
-        'method' => 'bank_transfer', 'reference' => 'TX-1',
+        'method' => 'bank_transfer', 'reference' => 'TX-1', 'bank_name' => 'SBI', 'account_holder' => 'A Student',
         'proofs' => [UploadedFile::fake()->image('my receipt.png', 100, 100)],
     ]), ['Accept' => 'application/json'])->assertCreated();
 

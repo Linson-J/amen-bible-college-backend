@@ -1,10 +1,7 @@
 <?php
 
 use App\Enums\DurationUnit;
-use App\Enums\PaymentStatus;
 use App\Models\Payment;
-use App\Notifications\PaymentDecided;
-use Illuminate\Support\Facades\Notification;
 
 function assignVia($admin, $student, $course, array $extra = [])
 {
@@ -13,90 +10,44 @@ function assignVia($admin, $student, $course, array $extra = [])
     ] + $extra);
 }
 
-it('creates a pending course-fee payment when a course with a fee is assigned', function () {
+it('does not charge the full course fee when a course is assigned', function () {
     $admin = makeAdmin();
     $s = makeStudent();
 
-    assignVia($admin, $s, makeCourse(['title' => 'Diploma', 'fee_amount' => 900]))->assertCreated();
+    $res = assignVia($admin, $s, makeCourse(['title' => 'Diploma', 'fee_amount' => 900]))->assertCreated();
 
-    $p = Payment::where('student_id', $s->id)->firstOrFail();
-    expect($p->origin)->toBe('enrollment')->and($p->status)->toBe(PaymentStatus::Submitted)
-        ->and((string) $p->amount)->toBe('900.00')->and($p->route)->toBeNull()->and($p->enrollment_id)->not->toBeNull();
-
-    // it is listed for the admin, with its internal status
-    actingAsAdminToken($admin)->getJson('/api/v1/admin/payments?status=submitted')->assertOk()
-        ->assertJsonPath('data.0.origin', 'enrollment')->assertJsonPath('data.0.status', 'submitted');
+    // no fee is agreed yet, and nothing is created in Payments
+    $res->assertJsonPath('data.agreed_fee', null);
+    expect(Payment::where('student_id', $s->id)->count())->toBe(0);
+    actingAsStudentToken($s)->getJson('/api/v1/student/fees')->assertOk()
+        ->assertJsonPath('data.0.fee.agreed', null)->assertJsonPath('data.0.fee.balance', null)
+        ->assertJsonPath('data.0.fee.status', 'not_set');
 });
 
-it('creates no payment when the fee is empty or zero', function () {
+it('only owes what the admin explicitly agreed', function () {
     $admin = makeAdmin();
     $s = makeStudent();
 
-    assignVia($admin, $s, makeCourse(['fee_amount' => null]))->assertCreated();
-    assignVia($admin, $s, makeCourse(['fee_amount' => 500]), ['agreed_fee' => 0])->assertCreated();
+    assignVia($admin, $s, makeCourse(['fee_amount' => 900]), ['agreed_fee' => 250])->assertCreated();
 
     expect(Payment::where('student_id', $s->id)->count())->toBe(0);
+    actingAsStudentToken($s)->getJson('/api/v1/student/fees')->assertOk()
+        ->assertJsonPath('data.0.fee.agreed', '250.00')->assertJsonPath('data.0.fee.balance', '250.00')
+        ->assertJsonPath('data.0.fee.status', 'unpaid');
 });
 
-it('lets the admin approve or reject the course-fee payment, without notifying the student', function () {
-    Notification::fake();
-    $admin = makeAdmin();
-    $s = makeStudent();
-    assignVia($admin, $s, makeCourse());
-    $p = Payment::where('student_id', $s->id)->firstOrFail();
-
-    actingAsAdminToken($admin)->patchJson("/api/v1/admin/payments/{$p->uuid}/status", ['status' => 'approved'])
-        ->assertOk()->assertJsonPath('data.status', 'approved');
-
-    Notification::assertNothingSent();
-    $this->assertDatabaseHas('payment_status_histories', ['payment_id' => $p->id, 'to_status' => 'approved']);
-});
-
-it('cannot be marked received_by_pastor (it has no pastor route)', function () {
-    $admin = makeAdmin();
-    $s = makeStudent();
-    assignVia($admin, $s, makeCourse());
-    $p = Payment::where('student_id', $s->id)->firstOrFail();
-
-    actingAsAdminToken($admin)->patchJson("/api/v1/admin/payments/{$p->uuid}/status", ['status' => 'received_by_pastor'])
-        ->assertStatus(422)->assertJsonPath('code', 'invalid_status_transition');
-});
-
-it('never shows the auto course-fee row to the student', function () {
-    $admin = makeAdmin();
-    $s = makeStudent();
-    assignVia($admin, $s, makeCourse());
-    $p = Payment::where('student_id', $s->id)->firstOrFail();
-
-    actingAsStudentToken($s)->getJson('/api/v1/student/payments')->assertOk()->assertJsonCount(0, 'data');
-    actingAsStudentToken($s)->getJson("/api/v1/student/payments/{$p->uuid}")->assertNotFound();
-});
-
-it('lets an admin change the course, which updates dates, currency and the pending fee row', function () {
+it('lets an admin change the course, which updates dates and currency but not the agreed fee', function () {
     $admin = makeAdmin();
     $s = makeStudent();
     $first = makeCourse(['fee_amount' => 500]);
     $second = makeCourse(['fee_amount' => 1200, 'fee_currency' => 'EUR', 'duration_value' => 2, 'duration_unit' => DurationUnit::Years]);
-    $uuid = assignVia($admin, $s, $first)->json('data.uuid');
+    $uuid = assignVia($admin, $s, $first, ['agreed_fee' => 300])->json('data.uuid');
 
     actingAsAdminToken($admin)->patchJson("/api/v1/admin/enrollments/{$uuid}", ['course_uuid' => $second->uuid])
         ->assertOk()->assertJsonPath('data.course_uuid', $second->uuid)
-        ->assertJsonPath('data.expected_end_date', '2029-01-10')->assertJsonPath('data.agreed_fee', '1200.00');
+        ->assertJsonPath('data.expected_end_date', '2029-01-10')->assertJsonMissingPath('data.agreed_fee');
 
-    $fee = Payment::where('student_id', $s->id)->firstOrFail();
-    expect((string) $fee->amount)->toBe('1200.00')->and($fee->currency)->toBe('EUR')->and(Payment::count())->toBe(1);
-});
-
-it('does not rewrite a fee payment that is already decided', function () {
-    $admin = makeAdmin();
-    $s = makeStudent();
-    $uuid = assignVia($admin, $s, makeCourse(['fee_amount' => 500]))->json('data.uuid');
-    $fee = Payment::where('student_id', $s->id)->firstOrFail();
-    actingAsAdminToken($admin)->patchJson("/api/v1/admin/payments/{$fee->uuid}/status", ['status' => 'approved'])->assertOk();
-
-    actingAsAdminToken($admin)->patchJson("/api/v1/admin/enrollments/{$uuid}", ['agreed_fee' => 999])->assertOk();
-
-    expect((string) $fee->fresh()->amount)->toBe('500.00');
+    expect(Payment::count())->toBe(0)->and((string) \App\Models\Enrollment::firstOrFail()->agreed_fee)->toBe('300.00');
 });
 
 it('refuses to move an enrollment onto a course the student already has active', function () {
@@ -125,7 +76,6 @@ it('edits an assigned course from the web admin', function () {
     ])->assertRedirect(route('admin.students.show', $s));
 
     expect($e->fresh()->course_id)->toBe($second->id)->and($e->fresh()->expected_end_date->toDateString())->toBe('2027-08-01');
-    $this->actingAs($admin)->get('/admin/payments')->assertOk()->assertSee('Course fee');
 });
 
 it('lets the admin withdraw or complete a course from the web form', function () {
@@ -138,4 +88,39 @@ it('lets the admin withdraw or complete a course from the web form', function ()
     ])->assertSessionHasNoErrors();
 
     expect($e->fresh()->status->value)->toBe('withdrawn');
+});
+
+it('does not show agreed fees anywhere in the admin', function () {
+    $admin = makeAdmin();
+    $s = makeStudent();
+    $course = makeCourse(['title' => 'Hidden Fee Course']);
+    $uuid = assignVia($admin, $s, $course, ['agreed_fee' => 4321])->assertCreated()->assertJsonMissingPath('data.agreed_fee')->json('data.uuid');
+
+    actingAsAdminToken($admin)->getJson("/api/v1/admin/students/{$s->uuid}")->assertOk()->assertJsonMissingPath('data.enrollments.0.agreed_fee');
+    actingAsAdminToken($admin)->patchJson("/api/v1/admin/enrollments/{$uuid}", ['notes' => 'x'])->assertOk()->assertJsonMissingPath('data.agreed_fee');
+    $this->actingAs($admin)->get("/admin/students/{$s->uuid}")->assertOk()->assertSee('Hidden Fee Course')->assertDontSee('4321')->assertDontSee('4,321');
+});
+
+it('filters the dashboard by course and lists pending payments per course', function () {
+    $admin = makeAdmin();
+    $a = makeCourse(['title' => 'Alpha Course']);
+    $b = makeCourse(['title' => 'Beta Course']);
+    $s1 = makeStudent();
+    $s2 = makeStudent();
+    $ea = app(\App\Services\EnrollmentService::class)->assign($s1, $a, $admin, '2027-01-10');
+    $eb = app(\App\Services\EnrollmentService::class)->assign($s2, $b, $admin, '2027-01-10');
+    makePayment($s1, ['enrollment_id' => $ea->id, 'amount' => '100.00']);
+    makePayment($s1, ['enrollment_id' => $ea->id, 'amount' => '50.00']);
+    makePayment($s2, ['enrollment_id' => $eb->id, 'amount' => '70.00']);
+
+    $this->actingAs($admin)->get('/admin')->assertOk()
+        ->assertSee('Pending payments by course')->assertSee('Alpha Course')->assertSee('Beta Course')->assertSee('150.00 CHF');
+
+    $this->actingAs($admin)->get('/admin?course='.$a->uuid)->assertOk()
+        ->assertSee('Alpha Course')->assertDontSee('70.00 CHF');
+
+    $this->actingAs($admin)->get('/admin/payments?pending=1&course_uuid='.$b->uuid)->assertOk()->assertSee('70.00 CHF')->assertDontSee('100.00 CHF');
+
+    $json = actingAsAdminToken($admin)->getJson('/api/v1/admin/dashboard')->assertOk()->json('data.pending_by_course');
+    expect(collect($json)->firstWhere('course', 'Alpha Course')['count'])->toBe(2);
 });
