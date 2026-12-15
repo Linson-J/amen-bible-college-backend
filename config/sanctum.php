@@ -37,7 +37,9 @@ return [
     |
     */
 
-    'guard' => ['web'],
+    // Empty: the mobile apps authenticate with bearer tokens only, so API requests
+    // never read the web session (and never touch the session store).
+    'guard' => [],
 
     /*
     |--------------------------------------------------------------------------

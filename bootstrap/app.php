@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureTwoFactor;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\StatelessApi;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -28,6 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Behind Vercel's proxy: trust X-Forwarded-* so HTTPS, host and signed URLs are correct.
         $middleware->trustProxies(at: '*');
         $middleware->append(SecurityHeaders::class);
+        // API is token-only: force the in-memory session driver so it never hits Redis or MySQL.
+        $middleware->api(prepend: [StatelessApi::class]);
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
             'roles' => EnsureRole::class,
