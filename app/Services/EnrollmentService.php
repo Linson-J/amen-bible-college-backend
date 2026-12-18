@@ -17,8 +17,9 @@ class EnrollmentService
 
     /**
      * Admin-only: assign a course to a student.
-     * No fee is charged by default: `agreed_fee` stays empty until the admin and the student have agreed
-     * an amount. Nothing is created in Payments; the student's balance is derived from approved payments.
+     * The student is charged the full course fee: `agreed_fee` defaults to the course's `fee_amount`
+     * (an admin may pass a different amount). Nothing is created in Payments; the student's balance is
+     * derived from approved payments.
      */
     public function assign(Student $student, Course $course, User $actor, string $startDate, ?string $agreedFee = null, ?string $notes = null): Enrollment
     {
@@ -30,6 +31,7 @@ class EnrollmentService
 
         return DB::transaction(function () use ($student, $course, $actor, $startDate, $agreedFee, $notes) {
             $start = Carbon::parse($startDate)->startOfDay();
+            $agreedFee ??= $course->fee_amount !== null ? (string) $course->fee_amount : null;
 
             $enrollment = $student->enrollments()->create([
                 'course_id' => $course->id,
@@ -70,6 +72,10 @@ class EnrollmentService
                 $course = Course::where('uuid', $data['course_uuid'])->firstOrFail();
                 $data['course_id'] = $course->id;
                 $data['currency'] = $course->fee_currency;
+                // a new course carries its own full fee unless the admin typed one
+                if (! array_key_exists('agreed_fee', $data) || $data['agreed_fee'] === null) {
+                    $data['agreed_fee'] = $course->fee_amount;
+                }
             }
             unset($data['course_uuid']);
 

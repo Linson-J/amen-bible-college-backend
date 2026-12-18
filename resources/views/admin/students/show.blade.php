@@ -62,7 +62,7 @@
         @csrf
         <select class="input" style="max-width:16rem" name="course_uuid" required>@foreach ($courses as $c)<option value="{{ $c->uuid }}">{{ $c->title }}</option>@endforeach</select>
         <input class="input" style="max-width:10rem" type="date" name="start_date" required value="{{ now()->toDateString() }}">
-        <input class="input" style="max-width:10rem" name="agreed_fee" placeholder="Student fee (optional)" title="Only fill this when a fee is agreed. It is not shown anywhere in the admin.">
+        <input class="input" style="max-width:10rem" name="agreed_fee" placeholder="Student fee (blank = full course fee)" title="Leave blank to charge the full course fee. Fill it only for a different agreed amount.">
         <button class="btn btn-primary">Assign course</button>
     </form>
 </section>

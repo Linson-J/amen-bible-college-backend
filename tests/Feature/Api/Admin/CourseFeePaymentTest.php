@@ -10,18 +10,18 @@ function assignVia($admin, $student, $course, array $extra = [])
     ] + $extra);
 }
 
-it('does not charge the full course fee when a course is assigned', function () {
+it('charges the full course fee when a course is assigned', function () {
     $admin = makeAdmin();
     $s = makeStudent();
 
     $res = assignVia($admin, $s, makeCourse(['title' => 'Diploma', 'fee_amount' => 900]))->assertCreated();
 
-    // no fee is agreed yet, and nothing is created in Payments
-    $res->assertJsonPath('data.agreed_fee', null);
-    expect(Payment::where('student_id', $s->id)->count())->toBe(0);
+    // the whole course fee is owed, and nothing is created in Payments
+    expect(Payment::where('student_id', $s->id)->count())->toBe(0)
+        ->and((string) \App\Models\Enrollment::firstOrFail()->agreed_fee)->toBe('900.00');
     actingAsStudentToken($s)->getJson('/api/v1/student/fees')->assertOk()
-        ->assertJsonPath('data.0.fee.agreed', null)->assertJsonPath('data.0.fee.balance', null)
-        ->assertJsonPath('data.0.fee.status', 'not_set');
+        ->assertJsonPath('data.0.fee.agreed', '900.00')->assertJsonPath('data.0.fee.balance', '900.00')
+        ->assertJsonPath('data.0.fee.outstanding', '900.00')->assertJsonPath('data.0.fee.status', 'unpaid');
 });
 
 it('only owes what the admin explicitly agreed', function () {
@@ -36,7 +36,7 @@ it('only owes what the admin explicitly agreed', function () {
         ->assertJsonPath('data.0.fee.status', 'unpaid');
 });
 
-it('lets an admin change the course, which updates dates and currency but not the agreed fee', function () {
+it('lets an admin change the course, which updates dates, currency and the fee', function () {
     $admin = makeAdmin();
     $s = makeStudent();
     $first = makeCourse(['fee_amount' => 500]);
@@ -47,7 +47,8 @@ it('lets an admin change the course, which updates dates and currency but not th
         ->assertOk()->assertJsonPath('data.course_uuid', $second->uuid)
         ->assertJsonPath('data.expected_end_date', '2029-01-10')->assertJsonMissingPath('data.agreed_fee');
 
-    expect(Payment::count())->toBe(0)->and((string) \App\Models\Enrollment::firstOrFail()->agreed_fee)->toBe('300.00');
+    // the fee follows the new course unless the admin typed one
+    expect(Payment::count())->toBe(0)->and((string) \App\Models\Enrollment::firstOrFail()->agreed_fee)->toBe('1200.00');
 });
 
 it('refuses to move an enrollment onto a course the student already has active', function () {

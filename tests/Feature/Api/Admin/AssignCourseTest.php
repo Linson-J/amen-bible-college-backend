@@ -9,7 +9,8 @@ it('assigns a course and computes the end date from the duration', function (Dur
 
     actingAsAdminToken($admin)->postJson("/api/v1/admin/students/{$s->uuid}/enrollments", [
         'course_uuid' => $course->uuid, 'start_date' => $start,
-    ])->assertCreated()->assertJsonPath('data.expected_end_date', $end)->assertJsonPath('data.agreed_fee', null);
+    ])->assertCreated()->assertJsonPath('data.expected_end_date', $end);
+    expect((string) \App\Models\Enrollment::firstOrFail()->agreed_fee)->toBe('900.00');
 })->with([
     [DurationUnit::Weeks, 6, '2027-01-04', '2027-02-15'],
     [DurationUnit::Months, 18, '2027-01-10', '2028-07-10'],
